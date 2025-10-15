@@ -8,7 +8,7 @@
 
 struct GameLevel {
     let levelNumber: Int
-    let rounds: [GameRound]
+    var rounds: [GameRound]
     let gridSize: (columns: Int, rows: Int)
     let timeLimit: TimeInterval
 }

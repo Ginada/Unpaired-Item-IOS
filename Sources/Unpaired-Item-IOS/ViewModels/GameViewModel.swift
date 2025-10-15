@@ -48,11 +48,11 @@ class GameViewModel: ObservableObject {
             .autoconnect()
             .sink { [weak self] _ in
                 guard let self else { return }
-                print("⏱️ Timer tick: \(self.state.remainingTime)")
+                print("⏱️ Timer tick: \(self.state.remainingTime) - Round \(self.state.currentRoundIndex + 1)/\(self.state.currentLevel.rounds.count)")
                 
                 if self.state.remainingTime > 0 && !self.state.isLevelComplete {
                     self.state.remainingTime -= 1
-                } else if self.state.remainingTime <= 0 {
+                } else if self.state.remainingTime <= 0 && !self.state.isLevelComplete {
                     self.failLevel()
                 }
             }
@@ -65,9 +65,16 @@ class GameViewModel: ObservableObject {
     }
     
     func selectItem(_ item: GameItem) {
-        guard isLevelStarted && !state.isLevelComplete && !state.isRoundComplete else { 
-            print("🚫 Item tap ignored - Level started: \(isLevelStarted), Complete: \(state.isLevelComplete), Round complete: \(state.isRoundComplete)")
+        // Block taps if level not started or completely finished
+        guard isLevelStarted && !state.isLevelComplete else { 
+            print("🚫 Item tap ignored - Level started: \(isLevelStarted), Complete: \(state.isLevelComplete)")
             return 
+        }
+        
+        // Block taps if round is complete (during feedback or transition)
+        guard !state.isRoundComplete else {
+            print("🚫 Item tap ignored - Round complete, showing feedback")
+            return
         }
         
         // Check if already selected (correct or wrong)
@@ -90,34 +97,75 @@ class GameViewModel: ObservableObject {
         // Increment selection count
         state.totalSelections += 1
         
+        let hasMultipleUnpairedItems = round.uniqueItems.count > 1
+        
         if isCorrect {
             // Correct answer
             print("✅ Correct unpaired item found!")
             state.foundUnpairedItems.insert(item.id)
+            
+            // Check if all items found
+            let allItemsFound = state.foundUnpairedItems.count == round.uniqueItems.count
+            if allItemsFound {
+                // Perfect score - challenge succeeded
+                print("✅ Challenge \(state.currentRoundIndex + 1) completed successfully!")
+                state.isRoundComplete = true
+                state.completedChallenges += 1
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    self.nextChallenge()
+                }
+            }
         } else {
             // Wrong answer
             print("❌ Wrong answer!")
             state.wrongSelections.insert(item.id)
-        }
-        
-        // Check if round is complete (all selections used or all items found)
-        let allItemsFound = state.foundUnpairedItems.count == round.uniqueItems.count
-        let allSelectionsUsed = state.totalSelections >= state.maxSelections
-        
-        if allItemsFound || allSelectionsUsed {
-            print("🎯 Round complete! Found: \(state.foundUnpairedItems.count)/\(round.uniqueItems.count), Selections: \(state.totalSelections)/\(state.maxSelections)")
             state.isRoundComplete = true
             
-            // Move to next round after 2 seconds to show final state
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                self.nextRound()
+            if hasMultipleUnpairedItems {
+                // Multiple unpaired items - any wrong answer triggers immediate retry
+                print("❌ Challenge \(state.currentRoundIndex + 1) failed immediately - wrong selection in multi-item challenge")
+                state.needsRetry = true
+                
+                // Wait 0.5 seconds before showing correct answers and retrying
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.showCorrectAnswersAndRetry()
+                }
+            } else {
+                // Single unpaired item - continue until all selections used or correct item found
+                let allSelectionsUsed = state.totalSelections >= state.maxSelections
+                if allSelectionsUsed {
+                    print("❌ Challenge \(state.currentRoundIndex + 1) failed - all selections used")
+                    state.needsRetry = true
+                    
+                    // Wait 0.5 seconds before showing correct answers
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        self.showCorrectAnswersAndRetry()
+                    }
+                } else {
+                    // Still have selections left, continue playing
+                    state.isRoundComplete = false
+                }
             }
         }
-            
-            // Clear feedback after 1 second but don't advance round
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                self.clearFeedback()
-            }
+    }
+    
+    private func showCorrectAnswersAndRetry() {
+        let round = state.currentLevel.rounds[state.currentRoundIndex]
+        
+        // Show all correct answers for 1 second
+        state.correctItemIds = round.uniqueItems.map { $0.id }
+        state.showingFeedback = true
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.clearFeedback()
+            self.retryChallenge()
+        }
+    }
+    
+    private func retryChallenge() {
+        print("🔄 Retrying challenge \(state.currentRoundIndex + 1) with new randomized items")
+        regenerateCurrentRound()
     }
     
     private func clearFeedback() {
@@ -126,35 +174,82 @@ class GameViewModel: ObservableObject {
         state.showingFeedback = false
     }
     
-    func nextRound() {
-        if state.currentRoundIndex + 1 < state.currentLevel.rounds.count {
-            // Reset round tracking for new round
-            state.currentRoundIndex += 1
-            let newRound = state.currentLevel.rounds[state.currentRoundIndex]
-            state.foundUnpairedItems.removeAll()
-            state.wrongSelections.removeAll()
-            state.totalSelections = 0
-            state.maxSelections = newRound.uniqueItems.count
-            state.isRoundComplete = false
-            print("🔄 Starting new round \(state.currentRoundIndex + 1), \(state.maxSelections) selections allowed")
+    func nextChallenge() {
+        if state.completedChallenges < 3 {
+            // Move to next challenge if not all completed
+            if state.currentRoundIndex + 1 < state.currentLevel.rounds.count {
+                state.currentRoundIndex += 1
+            }
+            
+            regenerateCurrentRound()
+            print("🔄 Starting challenge \(state.completedChallenges + 1)/3, \(state.maxSelections) selections allowed, \(state.remainingTime)s remaining")
         } else {
+            // All 3 challenges completed successfully
             completeLevel()
-            onLevelComplete?(state.correctAnswers)
         }
     }
     
-    func completeLevel() {
-        print("🎉 Level completed!")
-        state.isLevelComplete = true
-        stopLevel()
+    private func regenerateCurrentRound() {
+        // Regenerate the current round with new randomized items but same grid structure
+        let currentRound = state.currentLevel.rounds[state.currentRoundIndex]
+        let newRound = LevelGenerator.regenerateRound(
+            gridSize: currentRound.gridSize, 
+            uniqueItemCount: currentRound.uniqueItems.count
+        )
+        
+        // Update the current round in the level
+        state.currentLevel.rounds[state.currentRoundIndex] = newRound
+        
+        // Reset round state
+        state.foundUnpairedItems.removeAll()
+        state.wrongSelections.removeAll()
+        state.totalSelections = 0
+        state.maxSelections = newRound.uniqueItems.count
+        state.isRoundComplete = false
+        state.needsRetry = false
     }
     
-    var onLevelComplete: ((Int) -> Void)?
-    
-    func failLevel() {
-        print("❌ Level failed - time up!")
+    func completeLevel() {
+        print("🎉 Level completed! All 3 challenges finished with time remaining: \(state.remainingTime)s")
         state.isLevelComplete = true
         stopLevel()
-        onLevelComplete?(state.correctAnswers)
+        onLevelComplete?(true)  // Level success
+    }
+    
+    var onLevelComplete: ((Bool) -> Void)?
+    
+    func failLevel() {
+        print("❌ Level failed - time up! Completed \(state.currentRoundIndex + 1)/\(state.currentLevel.rounds.count) rounds")
+        
+        // Stop the timer but keep level started for feedback display
+        timer?.cancel()
+        timer = nil
+        
+        // Show correct answers for current round if not complete yet
+        if !state.isRoundComplete {
+            state.isRoundComplete = true
+            let round = state.currentLevel.rounds[state.currentRoundIndex]
+            let allItemsFound = state.foundUnpairedItems.count == round.uniqueItems.count
+            
+            if !allItemsFound {
+                // Wait 0.5 seconds, then show correct answers for 1 second before failing
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.state.correctItemIds = round.uniqueItems.map { $0.id }
+                    self.state.showingFeedback = true
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        self.state.isLevelComplete = true
+                        self.isLevelStarted = false  // Only stop level interaction at the very end
+                        self.onLevelComplete?(false)  // Level failed
+                    }
+                }
+                return
+            }
+        }
+        
+        // Time ran out but current round was already complete
+        state.isLevelComplete = true
+        isLevelStarted = false
+        onLevelComplete?(false)  // Level failed due to time
     }
 }

@@ -10,10 +10,10 @@ import SwiftUI
 public struct UnpairedGameView: View {
     
     @StateObject var viewModel: GameViewModel
-    var completion: ((Int) -> Void)?
+    var completion: ((Bool) -> Void)?
     let level: Int
     
-    public init(level: Int, completion: ((Int) -> Void)? = nil) {
+    public init(level: Int, completion: ((Bool) -> Void)? = nil) {
         self.level = level
         let generatedLevel = LevelGenerator.generateLevel(level)
         let vm = GameViewModel(level: generatedLevel)
@@ -75,12 +75,18 @@ public struct UnpairedGameView: View {
     }
     
     private func shouldShowBorder(for item: GameItem) -> Bool {
-        // Show border for selected items (correct or wrong)
+        // Show border for selected items (correct or wrong) or during feedback showing correct answers
         return viewModel.state.foundUnpairedItems.contains(item.id) ||
-               viewModel.state.wrongSelections.contains(item.id)
+               viewModel.state.wrongSelections.contains(item.id) ||
+               (viewModel.state.showingFeedback && viewModel.state.correctItemIds.contains(item.id))
     }
     
     private func borderColor(for item: GameItem) -> Color {
+        // During feedback, show correct answers in green
+        if viewModel.state.showingFeedback && viewModel.state.correctItemIds.contains(item.id) {
+            return .green
+        }
+        
         // Green border for correctly found unpaired items
         if viewModel.state.foundUnpairedItems.contains(item.id) {
             return .green
@@ -136,5 +142,7 @@ public struct UnpairedGameView: View {
 }
 
 #Preview {
-    UnpairedGameView(level: 4, completion: {_ in})
+    UnpairedGameView(level: 4, completion: { success in
+        print("Level completed: \(success)")
+    })
 }

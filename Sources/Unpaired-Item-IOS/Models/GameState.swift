@@ -12,7 +12,7 @@ struct GameState {
     var remainingTime: TimeInterval
     var score: Int = 0
     var isLevelComplete: Bool = false
-    var correctAnswers: Int = 0
+    var completedChallenges: Int = 0  // Track successfully completed challenges (0-3)
     
     // Round progress tracking
     var foundUnpairedItems: Set<UUID> = []
@@ -20,6 +20,7 @@ struct GameState {
     var totalSelections: Int = 0
     var maxSelections: Int = 0
     var isRoundComplete: Bool = false
+    var needsRetry: Bool = false  // Flag for when challenge failed and needs retry
     
     // Feedback state
     var selectedItemId: UUID? = nil

@@ -186,5 +186,9 @@ struct LevelGenerator {
         }
     }
     
+    static func regenerateRound(gridSize: (columns: Int, rows: Int), uniqueItemCount: Int) -> GameRound {
+        print("🔄 Regenerating round with grid \(gridSize.columns)×\(gridSize.rows), \(uniqueItemCount) unpaired items")
+        return generateRound(grid: gridSize, gridSize: gridSize)
+    }
 
 }
