@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "Unpaired-Item-IOS",
     platforms: [
-        .iOS(.v14),
+        .iOS(.v18),
         .macOS(.v11),
         .watchOS(.v7),
         .tvOS(.v14),

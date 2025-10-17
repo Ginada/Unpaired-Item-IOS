@@ -26,4 +26,11 @@ struct GameState {
     var selectedItemId: UUID? = nil
     var correctItemIds: [UUID] = []
     var showingFeedback: Bool = false
+    
+    // Animation state
+    var animatedItems: Set<UUID> = []
+    var isAnimatingRound: Bool = false
+    
+    // Selection feedback state
+    var lastSelectionCorrect: Bool? = nil  // nil = no recent selection, true = correct, false = wrong
 }

@@ -22,47 +22,85 @@ public struct UnpairedGameView: View {
     }
     
     public var body: some View {
-        VStack {
-            TimerView(timeRemaining: viewModel.state.remainingTime)
-            Text("Round \(viewModel.state.currentRoundIndex+1)/\(viewModel.state.currentLevel.rounds.count)")
-            
-            // Show selections used and remaining
-            let currentRound = viewModel.state.currentLevel.rounds[viewModel.state.currentRoundIndex]
-           
-            let totalUnpaired = currentRound.uniqueItems.count
-            let remaining = viewModel.state.maxSelections - viewModel.state.totalSelections
-            
-            Text("Selections: \(viewModel.state.totalSelections)/\(viewModel.state.maxSelections) | Found: \(viewModel.state.foundUnpairedItems.count)/\(totalUnpaired)")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            
-            // Use the actual grid dimensions from the round
-            let gridColumns = currentRound.gridSize.columns
-            
-            let columns = Array(
-                repeating: GridItem(.flexible(), spacing: 12),
-                count: gridColumns
-            )
-
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(viewModel.state.currentLevel.rounds[viewModel.state.currentRoundIndex].items) { item in
-                    Image(packageResource: item.imageName)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(minWidth: 60, minHeight: 60)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(borderColor(for: item), lineWidth: 4)
-                                .opacity(shouldShowBorder(for: item) ? 1 : 0)
-                        )
-                        .onTapGesture {
-                            viewModel.selectItem(item)
-                        }
-                }
+      //  GeometryReader { geometry in
+       
+            VStack(spacing: 0) {
+                Text("Level \(level)")
+                    .foregroundColor(Color.white)
+                    .font(.system(size: 28, weight: .black, design: .rounded))
+                    .padding(.bottom)
+                RoundView(currentRound: viewModel.state.currentRoundIndex + 1, totalRounds: viewModel.state.currentLevel.rounds.count)
+                    .offset(CGSize(width: 0, height: -8))
+                    .zIndex(1)
+                
+//                // Show selections used and remaining
+                let currentRound = viewModel.state.currentLevel.rounds[viewModel.state.currentRoundIndex]
+//                let totalUnpaired = currentRound.uniqueItems.count
+//                let remaining = viewModel.state.maxSelections - viewModel.state.totalSelections
+//                
+                // Use the actual grid dimensions from the round
+                let gridColumns = currentRound.gridSize.columns
+                
+                let columns = Array(
+                    repeating: GridItem(.flexible(minimum: 50, maximum: 90), spacing: 4),
+                    count: gridColumns
+                )
+                
+                // Game area - takes up remaining space
+                ZStack {
+                    
+                    VStack(spacing: 2) {
+                            LazyVGrid(columns: columns, spacing: 6) {
+                                ForEach(Array(viewModel.state.currentLevel.rounds[viewModel.state.currentRoundIndex].items.enumerated()), id: \.element.id) { index, item in
+                                    let row = index / gridColumns
+                                    let isAnimated = viewModel.state.animatedItems.contains(item.id)
+                                    let itemState = getItemState(for: item)
+                                    
+                                    ItemView(
+                                        image: Image(packageResource: item.imageName),
+                                        state: itemState,
+                                        isAnimated: isAnimated,
+                                        animationDelay: Double(row) * 0.15,
+                                        onTap: {
+                                            if !viewModel.state.isAnimatingRound {
+                                                viewModel.selectItem(item)
+                                            }
+                                        },
+                                        onAnimationComplete: {
+                                            viewModel.animateItem(item.id)
+                                        }
+                                    )
+                                    .aspectRatio(1.0, contentMode: .fit)
+                                }
+                            }
+                            .padding(.horizontal, (50/CGFloat(columns.count)))
+                            .padding(.top, 20)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .background(Color(red: 0.9804, green: 0.9294, blue: 0.9059))
+                    .cornerRadius(18)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18)
+                            .stroke(Color(red: 0.8627, green: 0.7843, blue: 0.7059), lineWidth: 4)
+                    ).padding([.leading, .trailing, .top])
+                    VStack {
+                        TimerView(timeRemaining: viewModel.state.remainingTime)
+                        Text("Choose the unpaired item")
+                            .bold()
+                            .font(.system(size: 20, design: .rounded))
+                            .foregroundColor(Color(hex:"E2832F"))
+                            .padding(.top, 6)
+                        Spacer()
+                    }.offset(CGSize(width: 0, height: -20))
+                }.frame(maxWidth: 500, maxHeight: 1000)
+                
             }
-        }
-        .padding()
-        .id("level-\(level)")  // Force view recreation when level changes
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding([.leading, .trailing])
+            
+//            .frame(maxWidth: geometry.size.width, maxHeight: geometry.size.height)
+       // }
+        .id("level-\(level)-round-\(viewModel.state.currentRoundIndex)-retry-\(viewModel.state.needsRetry)")  // Force view recreation when level/round changes
         .onAppear {
             print("🎯 UnpairedGameView appeared for level \(level)")
             viewModel.onLevelComplete = completion
@@ -74,30 +112,26 @@ public struct UnpairedGameView: View {
         }
     }
     
-    private func shouldShowBorder(for item: GameItem) -> Bool {
-        // Show border for selected items (correct or wrong) or during feedback showing correct answers
-        return viewModel.state.foundUnpairedItems.contains(item.id) ||
-               viewModel.state.wrongSelections.contains(item.id) ||
-               (viewModel.state.showingFeedback && viewModel.state.correctItemIds.contains(item.id))
-    }
-    
-    private func borderColor(for item: GameItem) -> Color {
-        // During feedback, show correct answers in green
+    private func getItemState(for item: GameItem) -> ItemState {
+        // Priority order: feedback > correct > incorrect > normal
+        
+        // During feedback, show correct answers
         if viewModel.state.showingFeedback && viewModel.state.correctItemIds.contains(item.id) {
-            return .green
+            return .feedback
         }
         
-        // Green border for correctly found unpaired items
+        // Correctly found unpaired items
         if viewModel.state.foundUnpairedItems.contains(item.id) {
-            return .green
+            return .correct
         }
         
-        // Red border for wrong selections
+        // Wrong selections
         if viewModel.state.wrongSelections.contains(item.id) {
-            return .red
+            return .incorrect
         }
         
-        return .clear
+        // Default state
+        return .normal
     }
     
     private func calculateColumnsFromItems(_ itemCount: Int) -> Int {
@@ -142,7 +176,8 @@ public struct UnpairedGameView: View {
 }
 
 #Preview {
-    UnpairedGameView(level: 4, completion: { success in
+    UnpairedGameView(level: 20, completion: { success in
         print("Level completed: \(success)")
     })
+    .background(Color.purple)
 }

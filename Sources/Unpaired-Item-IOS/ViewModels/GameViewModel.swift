@@ -12,6 +12,8 @@ import Combine
 @MainActor
 class GameViewModel: ObservableObject {
     @Published var state: GameState
+    
+    private let eventManager = GameEventManager.shared
     private var timer: AnyCancellable?
     private var isLevelStarted: Bool = false
     
@@ -36,6 +38,9 @@ class GameViewModel: ObservableObject {
         
         print("🚀 Starting level with \(state.remainingTime) seconds, \(state.maxSelections) selections allowed")
         startTimer()
+        
+        // Start animation for initial round
+        startRoundAnimation()
     }
     
     private func startTimer() {
@@ -104,6 +109,18 @@ class GameViewModel: ObservableObject {
             print("✅ Correct unpaired item found!")
             state.foundUnpairedItems.insert(item.id)
             
+            // Log correct selection event
+            eventManager.logEvent(
+                .unpairedSelectCorrect,
+                level: state.currentLevel.levelNumber,
+                round: state.currentRoundIndex + 1,
+                metadata: [
+                    "item_name": item.imageName,
+                    "selection_count": state.totalSelections,
+                    "unpaired_items_count": round.uniqueItems.count
+                ]
+            )
+            
             // Check if all items found
             let allItemsFound = state.foundUnpairedItems.count == round.uniqueItems.count
             if allItemsFound {
@@ -121,6 +138,19 @@ class GameViewModel: ObservableObject {
             print("❌ Wrong answer!")
             state.wrongSelections.insert(item.id)
             state.isRoundComplete = true
+            
+            // Log incorrect selection event
+            eventManager.logEvent(
+                .unpairedSelectWrong,
+                level: state.currentLevel.levelNumber,
+                round: state.currentRoundIndex + 1,
+                metadata: [
+                    "item_name": item.imageName,
+                    "selection_count": state.totalSelections,
+                    "unpaired_items_count": round.uniqueItems.count,
+                    "multiple_unpaired": hasMultipleUnpairedItems
+                ]
+            )
             
             if hasMultipleUnpairedItems {
                 // Multiple unpaired items - any wrong answer triggers immediate retry
@@ -194,7 +224,7 @@ class GameViewModel: ObservableObject {
         let currentRound = state.currentLevel.rounds[state.currentRoundIndex]
         let newRound = LevelGenerator.regenerateRound(
             gridSize: currentRound.gridSize, 
-            uniqueItemCount: currentRound.uniqueItems.count
+            level: state.currentLevel.levelNumber
         )
         
         // Update the current round in the level
@@ -207,6 +237,9 @@ class GameViewModel: ObservableObject {
         state.maxSelections = newRound.uniqueItems.count
         state.isRoundComplete = false
         state.needsRetry = false
+        
+        // Start animation for new round
+        startRoundAnimation()
     }
     
     func completeLevel() {
@@ -251,5 +284,27 @@ class GameViewModel: ObservableObject {
         state.isLevelComplete = true
         isLevelStarted = false
         onLevelComplete?(false)  // Level failed due to time
+    }
+    
+    // MARK: - Animation Methods
+    func animateItem(_ itemId: UUID) {
+        state.animatedItems.insert(itemId)
+    }
+    
+    func startRoundAnimation() {
+        state.isAnimatingRound = true
+        state.animatedItems.removeAll()
+        
+        let currentRound = state.currentLevel.rounds[state.currentRoundIndex]
+        let gridColumns = currentRound.gridSize.columns
+        let totalRows = (currentRound.items.count + gridColumns - 1) / gridColumns
+        
+        // Calculate total animation time
+        let totalAnimationTime = Double(totalRows) * 0.15 + 0.6 // 0.15s per row + 0.6s spring duration
+        
+        // Enable interactions after animation completes
+        DispatchQueue.main.asyncAfter(deadline: .now() + totalAnimationTime) {
+            self.state.isAnimatingRound = false
+        }
     }
 }

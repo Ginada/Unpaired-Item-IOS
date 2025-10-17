@@ -5,122 +5,122 @@
 //  Created by Gina Adamova on 2025-10-14.
 //
 
-private let allItemImages: [String] = [
-    "lipstick", "brush", "palette", "pencil", "powder", "blush",
-    "mirror", "scissors", "comb", "mascara", "eyeliner", "foundation",
-]
+
+struct LevelConfig {
+    static func unpairedCount(for level: Int) -> Int {
+        switch level {
+        case 1...3:
+            return 1
+        case 4...14:
+            return 2
+        case 15...20:
+            return 3
+        default:
+            return 4  // Spike for levels 21+
+        }
+    }
+}
+
+private let allItemImages: [String] = (1...35).map { "random_item_\($0)" }
 
 struct LevelGenerator {
+
     static func generateLevel(_ number: Int) -> GameLevel {
-        let levelSpans = getLevelSpans(for: number)
-        
-        // Generate 3 different rounds with random grid sizes within the level spans
+        // Generate 3 rounds with progressive grid sizes for this level
         let rounds: [GameRound] = (0..<3).map { roundIndex in
-            let randomGrid = generateRandomVerticalGrid(from: levelSpans)
-            print("📐 Level \(number), Round \(roundIndex + 1): \(randomGrid.columns)×\(randomGrid.rows)")
-            return generateRound(grid: randomGrid, gridSize: randomGrid)
+            let grid = generateGridForLevel(number, roundIndex: roundIndex)
+            print("📐 Level \(number), Round \(roundIndex + 1): \(grid.columns)×\(grid.rows)")
+            return generateRound(grid: grid, gridSize: grid, level: number)
         }
         
         // Use the first round's grid as the reference grid size for the level
-        // (This is mainly for backwards compatibility, each round actually has its own size)
-        let referenceGrid = rounds.first?.items.count == 9 ? (columns: 3, rows: 3) : (columns: 3, rows: 4)
+        let referenceGrid = rounds[0].gridSize
         
-        // Calculate time limit based on level complexity
-        let timeLimit = calculateLevelTimeLimit(for: number, spans: levelSpans)
+        // Calculate time limit: 45s + 5s per level
+        let timeLimit = calculateTimeLimit(for: number)
         
         return GameLevel(
             levelNumber: number,
             rounds: rounds,
-            gridSize: referenceGrid, // This might need updating in GameLevel model later
+            gridSize: referenceGrid,
             timeLimit: timeLimit
         )
     }
     
-    private static func getLevelSpans(for level: Int) -> (columnSpan: ClosedRange<Int>, rowSpan: ClosedRange<Int>, baseTimeRange: (min: Double, max: Double)) {
+    private static func calculateTimeLimit(for level: Int) -> TimeInterval {
+        // Linear progression: 45s + 5s per level
+        // Level 1: 45s, Level 2: 50s, ..., Level 30: 190s
+        let baseTime = 45.0
+        let increment = 5.0
+        let timeLimit = baseTime + (Double(level - 1) * increment)
+        
+        print("⏰ Level \(level) time limit: \(timeLimit)s")
+        return timeLimit
+    }
+    
+    private static func generateGridForLevel(_ level: Int, roundIndex: Int) -> (columns: Int, rows: Int) {
+        // Use round index as 1-based (1, 2, 3) to match the provided function
+        let round = roundIndex + 1
+        
+        let grid: (columns: Int, rows: Int)
+        
         switch level {
         case 1:
-            // Tutorial: Fixed 3×1 (horizontal - 3 columns, 1 row = minimum 3 cells per row)
-            return (columnSpan: 3...3, rowSpan: 1...1, baseTimeRange: (min: 30, max: 30))
+            grid = round == 1 ? (3, 1) : (3, 3)  // Changed from (3,1) to avoid narrow grids
+            return grid
         case 2:
-            // Tutorial: Fixed 3×3 
-            return (columnSpan: 3...3, rowSpan: 3...3, baseTimeRange: (min: 40, max: 40))
+            grid = round == 3 ? (3, 5) : (3, 3)
         case 3:
-            // Tutorial: Fixed 3×3
-            return (columnSpan: 3...3, rowSpan: 3...3, baseTimeRange: (min: 35, max: 35))
-        case 4...8:
-            // Early levels: Minimum 3×3, small variations
-            return (columnSpan: 3...4, rowSpan: 3...4, baseTimeRange: (min: 30, max: 45))
-        case 9...15:
-            // Beginning intermediate: Slightly larger grids
-            return (columnSpan: 3...4, rowSpan: 3...5, baseTimeRange: (min: 28, max: 48))
-        case 16...25:
-            // Intermediate: More variation
-            return (columnSpan: 2...4, rowSpan: 5...8, baseTimeRange: (min: 25, max: 52))
-        case 26...40:
-            // Advanced: Larger grids
-            return (columnSpan: 3...4, rowSpan: 6...9, baseTimeRange: (min: 22, max: 55))
-        case 41...60:
-            // Expert: Large variations
-            return (columnSpan: 3...5, rowSpan: 8...12, baseTimeRange: (min: 18, max: 58))
+            grid = round == 1 ? (3, 3) : (3, 5)
+        case 4:
+            grid = round == 3 ? (3, 6) : (3, 5)
+        case 5:
+            grid = round == 1 ? (3, 5) : (3, 6)
+        case 6:
+            grid = round == 3 ? (4, 4) : (3, 6)
+        case 7:
+            grid = round == 1 ? (3, 6) : (4, 4)
+        case 8:
+            grid = round == 3 ? (4, 5) : (4, 4)
+        case 9:
+            grid = round == 1 ? (4, 4) : (4, 5)
+        case 10:
+            grid = round == 3 ? (4, 6) : (4, 5)
+        case 11:
+            grid = round == 1 ? (4, 5) : (4, 6)
+        case 12:
+            grid = round == 3 ? (5, 5) : (4, 6)
+        case 13:
+            grid = round == 3 ? (4, 6) : (5, 7)
+        case 14:
+            grid = round == 3 ? (5, 7) : (5, 5)
+        case 15...18:
+            grid = round == 1 ? (5, 5) : (5, 6)
+        case 19...22:
+            grid = round == 3 ? (6, 5) : (5, 6)
+        case 23...30:
+            grid = (6, 5)
         default:
-            // Master levels: Maximum difficulty
-            return (columnSpan: 4...5, rowSpan: 10...15, baseTimeRange: (min: 15, max: 60))
+            grid = (4, 5)
         }
+        
+        return normalizeGrid(grid)
     }
     
-    private static func generateRandomVerticalGrid(from spans: (columnSpan: ClosedRange<Int>, rowSpan: ClosedRange<Int>, baseTimeRange: (min: Double, max: Double))) -> (columns: Int, rows: Int) {
-        let columns = spans.columnSpan.randomElement()!
-        let rows = spans.rowSpan.randomElement()!
-        
-        // Ensure minimum 3×3 for non-tutorial levels
-        let adjustedColumns = max(columns, 3)
-        let adjustedRows = max(rows, 3)
-        
-        // Ensure grid is vertical (rows >= columns) for non-tutorial levels
-        let finalColumns: Int
-        let finalRows: Int
-        
-        if adjustedRows < adjustedColumns {
-            // Grid would be horizontal - flip it to make vertical
-            finalColumns = adjustedRows
-            finalRows = adjustedColumns
-            print("🔄 Flipped to vertical: \(adjustedColumns)×\(adjustedRows) → \(finalColumns)×\(finalRows)")
+    private static func normalizeGrid(_ grid: (columns: Int, rows: Int)) -> (columns: Int, rows: Int) {
+        if grid.rows >= grid.columns {
+            return grid
         } else {
-            // Grid is already vertical or square
-            finalColumns = adjustedColumns
-            finalRows = adjustedRows
-            print("✅ Already vertical: \(finalColumns)×\(finalRows)")
+            return (columns: grid.rows, rows: grid.columns)
         }
-        
-        print("🎲 Generated grid: \(finalColumns)×\(finalRows) (from spans C:\(spans.columnSpan), R:\(spans.rowSpan))")
-        
-        return (columns: finalColumns, rows: finalRows)
-    }
-    
-    private static func calculateLevelTimeLimit(for level: Int, spans: (columnSpan: ClosedRange<Int>, rowSpan: ClosedRange<Int>, baseTimeRange: (min: Double, max: Double))) -> TimeInterval {
-        // Calculate average complexity for this level range
-        let avgColumns = Double(spans.columnSpan.lowerBound + spans.columnSpan.upperBound) / 2.0
-        let avgRows = Double(spans.rowSpan.lowerBound + spans.rowSpan.upperBound) / 2.0
-        let avgCells = avgColumns * avgRows
-        
-        // Scale time based on average complexity
-        let cellComplexity = min(max((avgCells - 3.0) / (75.0 - 3.0), 0.0), 1.0)
-        let timeRange = spans.baseTimeRange.max - spans.baseTimeRange.min
-        let adjustedTime = spans.baseTimeRange.min + (cellComplexity * timeRange)
-        
-        // Add slight randomness
-        let variation = adjustedTime * 0.15
-        let finalTime = adjustedTime + Double.random(in: -variation...variation)
-        
-        return max(15, min(60, finalTime))
     }
     
 
     
     
-    private static func generateRound(grid: (columns: Int, rows: Int), gridSize: (columns: Int, rows: Int)) -> GameRound {
+    private static func generateRound(grid: (columns: Int, rows: Int), gridSize: (columns: Int, rows: Int), level: Int) -> GameRound {
         let totalCells = grid.columns * grid.rows
-        let unpairedCount = calculateUnpairedCount(totalCells: totalCells)
+        let unpairedCount = calculateUnpairedCount(level: level, totalCells: totalCells)
         let pairCount = (totalCells - unpairedCount) / 2
         
         // Ensure we have enough images - cycle through available images if needed
@@ -168,27 +168,39 @@ struct LevelGenerator {
         return GameRound(items: items, uniqueItems: uniqueItems, gridSize: gridSize)
     }
     
-    private static func calculateUnpairedCount(totalCells: Int) -> Int {
-        if totalCells > 15 {
-            // For grids with more than 15 cells, ensure more than 1 unpaired item
-            if totalCells % 2 == 0 {
-                return 2 // Even number of cells → 2 unpaired items
+    private static func calculateUnpairedCount(level: Int, totalCells: Int) -> Int {
+        // Use the clean LevelConfig structure
+        let desiredUnpairedCount = LevelConfig.unpairedCount(for: level)
+        
+        // Check if the math works out: we need (totalCells - unpairedCount) to be even
+        // so we can have an integer number of pairs
+        var unpairedCount = desiredUnpairedCount
+        
+        if (totalCells - unpairedCount) % 2 != 0 {
+            // If odd remainder, we need to adjust
+            if level < 15 {
+                // For levels < 15, prefer going down to 1 rather than up beyond 2
+                if unpairedCount > 1 {
+                    unpairedCount = desiredUnpairedCount - 1
+                } else {
+                    // If we're already at 1, we have to go up
+                    unpairedCount = desiredUnpairedCount + 1
+                }
             } else {
-                return 3 // Odd number of cells → 3 unpaired items (more than 1)
-            }
-        } else {
-            // For smaller grids (≤15 cells)
-            if totalCells % 2 == 0 {
-                return 2 // Even number of cells → 2 unpaired items
-            } else {
-                return 1 // Odd number of cells → 1 unpaired item
+                // For levels >= 15, we can increase as needed
+                unpairedCount = desiredUnpairedCount + 1
             }
         }
+        
+        let pairCount = (totalCells - unpairedCount) / 2
+        print("📊 Level \(level), \(totalCells) cells → \(unpairedCount) unpaired + \(pairCount) pairs = \(unpairedCount + pairCount * 2) items")
+        
+        return unpairedCount
     }
     
-    static func regenerateRound(gridSize: (columns: Int, rows: Int), uniqueItemCount: Int) -> GameRound {
-        print("🔄 Regenerating round with grid \(gridSize.columns)×\(gridSize.rows), \(uniqueItemCount) unpaired items")
-        return generateRound(grid: gridSize, gridSize: gridSize)
+    static func regenerateRound(gridSize: (columns: Int, rows: Int), level: Int) -> GameRound {
+        print("🔄 Regenerating round with grid \(gridSize.columns)×\(gridSize.rows) for level \(level)")
+        return generateRound(grid: gridSize, gridSize: gridSize, level: level)
     }
 
 }
