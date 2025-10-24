@@ -6,7 +6,7 @@
 //
 
 
-struct GameLevel {
+public struct GameLevel {
     let levelNumber: Int
     var rounds: [GameRound]
     let gridSize: (columns: Int, rows: Int)

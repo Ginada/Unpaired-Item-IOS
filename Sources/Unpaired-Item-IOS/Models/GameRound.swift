@@ -6,7 +6,7 @@
 //
 
 
-struct GameRound {
+public struct GameRound {
     let items: [GameItem]
     let uniqueItems: [GameItem]
     let gridSize: (columns: Int, rows: Int)

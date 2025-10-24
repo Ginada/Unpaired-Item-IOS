@@ -11,10 +11,13 @@ import Foundation
 enum GameEventType: String, CaseIterable {
     case unpairedSelectCorrect = "unpaired_select_correct"
     case unpairedSelectWrong = "unpaired_select_wrong"
-    case levelComplete = "level_complete"
-    case levelFailed = "level_failed"
-    case roundComplete = "round_complete"
-    case roundFailed = "round_failed"
+    case levelComplete = "unpaired_level_complete"
+    case levelFailed = "unpaired_level_failed"
+    case roundComplete = "unpaired_round_complete"
+    case roundFailed = "unpaired_round_failed"
+    case startChallenge = "unpaired_start_challenge"
+    case showUnpairedChallengesView = "unpaired_show_challenges_view"
+    
 }
 
 // MARK: - Game Event Structure

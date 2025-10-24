@@ -67,6 +67,12 @@ class GameViewModel: ObservableObject {
         timer?.cancel()
         timer = nil
         isLevelStarted = false
+        
+        // Clear state to release memory
+        state.animatedItems.removeAll(keepingCapacity: false)
+        state.foundUnpairedItems.removeAll(keepingCapacity: false)
+        state.wrongSelections.removeAll(keepingCapacity: false)
+        state.correctItemIds.removeAll(keepingCapacity: false)
     }
     
     func selectItem(_ item: GameItem) {
@@ -220,6 +226,9 @@ class GameViewModel: ObservableObject {
     }
     
     private func regenerateCurrentRound() {
+        // Clear animated items before regenerating to release memory
+        state.animatedItems.removeAll()
+        
         // Regenerate the current round with new randomized items but same grid structure
         let currentRound = state.currentLevel.rounds[state.currentRoundIndex]
         let newRound = LevelGenerator.regenerateRound(
@@ -230,13 +239,16 @@ class GameViewModel: ObservableObject {
         // Update the current round in the level
         state.currentLevel.rounds[state.currentRoundIndex] = newRound
         
-        // Reset round state
-        state.foundUnpairedItems.removeAll()
-        state.wrongSelections.removeAll()
+        // Reset round state - clear all sets to release memory
+        state.foundUnpairedItems.removeAll(keepingCapacity: false)
+        state.wrongSelections.removeAll(keepingCapacity: false)
+        state.correctItemIds.removeAll(keepingCapacity: false)
         state.totalSelections = 0
         state.maxSelections = newRound.uniqueItems.count
         state.isRoundComplete = false
         state.needsRetry = false
+        state.showingFeedback = false
+        state.selectedItemId = nil
         
         // Start animation for new round
         startRoundAnimation()

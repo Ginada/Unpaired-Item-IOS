@@ -176,7 +176,7 @@ public struct UnpairedGameView: View {
 }
 
 #Preview {
-    UnpairedGameView(level: 20, completion: { success in
+    UnpairedGameView(level: 25, completion: { success in
         print("Level completed: \(success)")
     })
     .background(Color.purple)

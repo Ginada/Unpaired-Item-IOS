@@ -126,7 +126,7 @@ struct ItemView: View {
         case .normal:
             return .clear
         case .correct, .feedback:
-            return Color(hex: "B1942D")
+            return Color(hex: "EAC74C")
         case .incorrect:
             return Color(hex: "B7391D")
         }

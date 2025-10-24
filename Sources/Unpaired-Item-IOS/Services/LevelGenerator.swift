@@ -48,11 +48,23 @@ struct LevelGenerator {
     }
     
     private static func calculateTimeLimit(for level: Int) -> TimeInterval {
-        // Linear progression: 45s + 5s per level
-        // Level 1: 45s, Level 2: 50s, ..., Level 30: 190s
+        // Level 1-15: 45s + 5s per level (increases)
+        // Level 16+: Starts decreasing by 2s per level from level 15's time
+        // Level 1: 45s, Level 2: 50s, ..., Level 15: 115s, Level 16: 113s, Level 17: 111s, etc.
         let baseTime = 45.0
         let increment = 5.0
-        let timeLimit = baseTime + (Double(level - 1) * increment)
+        let decrement = 1.0
+        
+        let timeLimit: TimeInterval
+        if level <= 15 {
+            // Increasing phase: 45s + 5s per level
+            timeLimit = baseTime + (Double(level - 1) * increment)
+        } else {
+            // Decreasing phase: Start from level 15's time and subtract 2s per level after 15
+            let level15Time = baseTime + (Double(15 - 1) * increment)  // 115s
+            let levelsAfter15 = level - 15
+            timeLimit = level15Time - (Double(levelsAfter15) * decrement)
+        }
         
         print("⏰ Level \(level) time limit: \(timeLimit)s")
         return timeLimit
@@ -94,12 +106,16 @@ struct LevelGenerator {
             grid = round == 3 ? (4, 6) : (5, 7)
         case 14:
             grid = round == 3 ? (5, 7) : (5, 5)
-        case 15...18:
+        case 15...16:
             grid = round == 1 ? (5, 5) : (5, 6)
-        case 19...22:
-            grid = round == 3 ? (6, 5) : (5, 6)
-        case 23...30:
-            grid = (6, 5)
+        case 17...20:
+            grid = round == 3 ? (6, 5) : (5, 7)
+        case 21...25:
+            grid = round == 3 ? (5, 6) : (5, 7)
+        case 26...30:
+            grid = round == 3 ? (5, 7) : (5, 8)
+        case 31...35:
+            grid = round == 3 ? (5, 8) : (5, 8)
         default:
             grid = (4, 5)
         }
