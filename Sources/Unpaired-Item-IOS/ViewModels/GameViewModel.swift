@@ -1,12 +1,11 @@
 //
-//  GameViewModel.swift
-//  Unpaired-Item-IOS
+//  UnpairedItemsCoordinator.swift
+//  MakeoverGame-iOS
 //
-//  Created by Gina Adamova on 2025-10-14.
+//  Created by Gina Adamova on 2025-10-23.
 //
 
-
-import SwiftUI
+import Foundation
 import Combine
 
 @MainActor
@@ -53,7 +52,6 @@ class GameViewModel: ObservableObject {
             .autoconnect()
             .sink { [weak self] _ in
                 guard let self else { return }
-                print("⏱️ Timer tick: \(self.state.remainingTime) - Round \(self.state.currentRoundIndex + 1)/\(self.state.currentLevel.rounds.count)")
                 
                 if self.state.remainingTime > 0 && !self.state.isLevelComplete {
                     self.state.remainingTime -= 1
@@ -77,9 +75,9 @@ class GameViewModel: ObservableObject {
     
     func selectItem(_ item: GameItem) {
         // Block taps if level not started or completely finished
-        guard isLevelStarted && !state.isLevelComplete else { 
+        guard isLevelStarted && !state.isLevelComplete else {
             print("🚫 Item tap ignored - Level started: \(isLevelStarted), Complete: \(state.isLevelComplete)")
-            return 
+            return
         }
         
         // Block taps if round is complete (during feedback or transition)
@@ -127,6 +125,9 @@ class GameViewModel: ObservableObject {
                 ]
             )
             
+            // Post notification for sound coordinator
+            NotificationCenter.default.post(name: .unpairedSelectCorrect, object: nil)
+            
             // Check if all items found
             let allItemsFound = state.foundUnpairedItems.count == round.uniqueItems.count
             if allItemsFound {
@@ -157,6 +158,9 @@ class GameViewModel: ObservableObject {
                     "multiple_unpaired": hasMultipleUnpairedItems
                 ]
             )
+            
+            // Post notification for sound coordinator
+            NotificationCenter.default.post(name: .unpairedSelectWrong, object: nil)
             
             if hasMultipleUnpairedItems {
                 // Multiple unpaired items - any wrong answer triggers immediate retry
@@ -232,7 +236,7 @@ class GameViewModel: ObservableObject {
         // Regenerate the current round with new randomized items but same grid structure
         let currentRound = state.currentLevel.rounds[state.currentRoundIndex]
         let newRound = LevelGenerator.regenerateRound(
-            gridSize: currentRound.gridSize, 
+            gridSize: currentRound.gridSize,
             level: state.currentLevel.levelNumber
         )
         

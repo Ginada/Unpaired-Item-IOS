@@ -14,7 +14,7 @@ enum ItemState {
     case feedback        // Showing correct answer during feedback - green border
 }
 
-struct ItemView: View {
+struct UnpairedItemView: View {
     let image: Image
     let state: ItemState
     let isAnimated: Bool
@@ -113,7 +113,7 @@ struct ItemView: View {
     private var iconOverlay: Image? {
         switch state {
         case .correct:
-            return Image(packageResource: "check-ico")
+            return Image("check-green-ico")
         case .incorrect:
             return Image(packageResource: "cross-ico")
         default:
@@ -160,6 +160,6 @@ struct ItemView: View {
 }
 
 #Preview {
-    ItemView(image: Image(systemName: "star"), state: .correct, isAnimated: true)
+    UnpairedItemView(image: Image(systemName: "star"), state: .correct, isAnimated: true)
         .frame(width: 80, height: 80)
 }
